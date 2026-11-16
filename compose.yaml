@@ -1,0 +1,20 @@
+# Runs the optimizer on a private network. No ports are published to the host,
+# so only containers attached to the "internal" network can reach it.
+services:
+  optimizer:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Optional. When set, callers must send "Authorization: Bearer <API_TOKEN>".
+      API_TOKEN: ${API_TOKEN:-}
+      MAX_CONCURRENCY: ${MAX_CONCURRENCY:-2}
+      QUEUE_LIMIT: ${QUEUE_LIMIT:-8}
+    # Bounds memory so one burst of large images cannot take down the host.
+    mem_limit: 512m
+    networks:
+      - internal
+
+networks:
+  internal:
+    # internal: true blocks traffic to the outside internet from this network.
+    internal: true
