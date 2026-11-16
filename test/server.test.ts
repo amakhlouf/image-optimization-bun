@@ -1,0 +1,134 @@
+import { afterAll, describe, expect, test } from 'bun:test'
+import { createApp } from '../src/app'
+import { loadConfig, type Config } from '../src/config'
+import { gifBytes, noisyJpeg, rotatedPortraitJpeg } from './fixtures'
+
+// Starts the real routes on a random port for each configuration.
+const servers: Array<{ stop: (force?: boolean) => void }> = []
+function start(overrides: Record<string, string>) {
+	const config: Config = loadConfig({ ...overrides })
+	const app = createApp(config)
+	const server = Bun.serve({
+		port: 0,
+		maxRequestBodySize: config.maxInputBytes,
+		routes: app.routes,
+		fetch: app.fetch,
+		error: app.error,
+	})
+	servers.push(server)
+	return { url: server.url.toString().replace(/\/$/, ''), config }
+}
+
+afterAll(() => {
+	for (const s of servers) s.stop(true)
+})
+
+describe('server', () => {
+	const { url } = start({})
+
+	test('GET /health returns ok without a token', async () => {
+		const res = await fetch(`${url}/health`)
+		expect(res.status).toBe(200)
+		expect(await res.json()).toEqual({ status: 'ok' })
+	})
+
+	test('POST /optimize returns WebP with size headers', async () => {
+		const res = await fetch(`${url}/optimize`, { method: 'POST', body: await rotatedPortraitJpeg() })
+		expect(res.status).toBe(200)
+		expect(res.headers.get('content-type')).toBe('image/webp')
+		expect(Number(res.headers.get('x-width'))).toBeGreaterThan(Number(res.headers.get('x-height')))
+		expect(Number(res.headers.get('x-height'))).toBe(1080)
+		expect(Number(res.headers.get('x-quality'))).toBeGreaterThanOrEqual(60)
+		expect(Number(res.headers.get('x-original-bytes'))).toBeGreaterThan(0)
+		const body = new Uint8Array(await res.arrayBuffer())
+		expect(body[8]).toBe('W'.charCodeAt(0))
+	})
+
+	test('empty body returns 400', async () => {
+		const res = await fetch(`${url}/optimize`, { method: 'POST', body: new Uint8Array(0) })
+		expect(res.status).toBe(400)
+		expect(((await res.json()) as { error: string }).error).toBe('empty body')
+	})
+
+	test('GIF returns 400', async () => {
+		const res = await fetch(`${url}/optimize`, { method: 'POST', body: gifBytes() })
+		expect(res.status).toBe(400)
+	})
+
+	test('unknown route returns 404 JSON', async () => {
+		const res = await fetch(`${url}/nope`)
+		expect(res.status).toBe(404)
+	})
+})
+
+describe('server with API_TOKEN', () => {
+	const { url } = start({ API_TOKEN: 'secret-token' })
+
+	test('optimize without the token returns 401 and is not decoded', async () => {
+		const res = await fetch(`${url}/optimize`, { method: 'POST', body: new Uint8Array([1, 2, 3]) })
+		expect(res.status).toBe(401)
+	})
+
+	test('optimize with a wrong token returns 401', async () => {
+		const res = await fetch(`${url}/optimize`, {
+			method: 'POST',
+			headers: { Authorization: 'Bearer nope' },
+			body: await rotatedPortraitJpeg(),
+		})
+		expect(res.status).toBe(401)
+	})
+
+	test('optimize with the right token succeeds', async () => {
+		const res = await fetch(`${url}/optimize`, {
+			method: 'POST',
+			headers: { Authorization: 'Bearer secret-token' },
+			body: await rotatedPortraitJpeg(),
+		})
+		expect(res.status).toBe(200)
+	})
+
+	test('health stays open', async () => {
+		expect((await fetch(`${url}/health`)).status).toBe(200)
+	})
+})
+
+describe('server limits', () => {
+	test('body over MAX_INPUT_BYTES returns 413', async () => {
+		const { url } = start({ MAX_INPUT_BYTES: '1000' })
+		const res = await fetch(`${url}/optimize`, { method: 'POST', body: await noisyJpeg(400, 300) })
+		expect(res.status).toBe(413)
+	})
+
+	test('overload returns 503 with Retry-After when the queue is full', async () => {
+		const { url } = start({ MAX_CONCURRENCY: '1', QUEUE_LIMIT: '0' })
+		const body = await noisyJpeg()
+		const results = await Promise.all(
+			Array.from({ length: 6 }, () => fetch(`${url}/optimize`, { method: 'POST', body })),
+		)
+		const busy = results.filter((r) => r.status === 503)
+		expect(busy.length).toBeGreaterThan(0)
+		expect(busy[0]?.headers.get('retry-after')).toBe('1')
+		await Promise.all(results.map((r) => r.arrayBuffer()))
+	}, 60_000)
+})
+
+describe('configuration', () => {
+	test('invalid number names the variable', () => {
+		expect(() => loadConfig({ PORT: 'abc' })).toThrow('PORT')
+	})
+
+	test('MAX_OUTPUT_BYTES below TARGET_BYTES is rejected', () => {
+		expect(() => loadConfig({ TARGET_BYTES: '500000', MAX_OUTPUT_BYTES: '400000' })).toThrow('MAX_OUTPUT_BYTES')
+	})
+
+	test('defaults match the spec', () => {
+		const c = loadConfig({})
+		expect(c.maxWidth).toBe(1920)
+		expect(c.maxHeight).toBe(1080)
+		expect(c.targetBytes).toBe(250_000)
+		expect(c.maxOutputBytes).toBe(1_000_000)
+		expect(c.maxConcurrency).toBe(2)
+		expect(c.queueLimit).toBe(8)
+		expect(c.apiToken).toBeUndefined()
+	})
+})
