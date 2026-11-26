@@ -184,6 +184,7 @@ describe('configuration', () => {
 		const c = loadConfig({})
 		expect(c.maxWidth).toBe(1920)
 		expect(c.maxHeight).toBe(1080)
+		expect(c.maxInputBytes).toBe(104_857_600)
 		expect(c.targetBytes).toBe(250_000)
 		expect(c.maxOutputBytes).toBe(1_000_000)
 		expect(c.maxConcurrency).toBe(2)

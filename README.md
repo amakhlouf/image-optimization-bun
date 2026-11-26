@@ -66,7 +66,7 @@ Returns `200 {"status":"ok"}`. Never requires a token.
 | `API_TOKEN` | unset | Require `Authorization: Bearer <token>` on `/optimize` |
 | `MAX_CONCURRENCY` | `2` | Images encoded at once |
 | `QUEUE_LIMIT` | `8` | Requests allowed to wait for a slot |
-| `MAX_INPUT_BYTES` | `26214400` (25 MB) | Largest accepted body |
+| `MAX_INPUT_BYTES` | `104857600` (100 MB) | Largest accepted body |
 | `MAX_INPUT_PIXELS` | `80000000` | Largest accepted image, in pixels |
 | `TARGET_BYTES` | `250000` | Preferred output size |
 | `MAX_OUTPUT_BYTES` | `1000000` (1 MB) | Hard output cap |

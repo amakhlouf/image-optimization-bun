@@ -39,7 +39,7 @@ export function loadConfig(env: Record<string, string | undefined> = Bun.env, ar
 		apiToken: env.API_TOKEN || undefined,
 		maxConcurrency: integer(env, 'MAX_CONCURRENCY', 2, 1),
 		queueLimit: integer(env, 'QUEUE_LIMIT', 8, 0),
-		maxInputBytes: integer(env, 'MAX_INPUT_BYTES', 25 * MB, 1),
+		maxInputBytes: integer(env, 'MAX_INPUT_BYTES', 100 * MB, 1),
 		maxInputPixels: integer(env, 'MAX_INPUT_PIXELS', 80_000_000, 1),
 		targetBytes: integer(env, 'TARGET_BYTES', 250_000, 1),
 		maxOutputBytes: integer(env, 'MAX_OUTPUT_BYTES', 1_000_000, 1),

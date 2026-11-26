@@ -75,7 +75,7 @@ Transparency (PNG alpha) is kept in the output.
 | API_TOKEN | unset | If set, `/optimize` requires `Authorization: Bearer <token>` |
 | MAX_CONCURRENCY | 2 | Images encoded at once |
 | QUEUE_LIMIT | 8 | Requests allowed to wait |
-| MAX_INPUT_BYTES | 26214400 (25 MB) | Largest accepted request body |
+| MAX_INPUT_BYTES | 104857600 (100 MB) | Largest accepted request body |
 | MAX_INPUT_PIXELS | 80000000 (80 MP) | Largest accepted decoded image |
 | TARGET_BYTES | 250000 (~250 KB) | Preferred output size |
 | MAX_OUTPUT_BYTES | 1000000 (1 MB) | Hard output size cap |
