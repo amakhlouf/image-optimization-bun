@@ -65,7 +65,7 @@ Transparency (PNG alpha) is kept in the output.
 - At most `MAX_CONCURRENCY` images are encoded at once (default 2).
 - Up to `QUEUE_LIMIT` further requests wait in a queue (default 8). Beyond that, respond 503.
 - A queued request waits at most 10 seconds, then gets 503.
-- The request body is read only after the request has a slot. A request that is queued or refused has not been read, so it holds no image memory. At most `MAX_CONCURRENCY` bodies are in memory at once, which bounds memory to about `MAX_CONCURRENCY` x `MAX_INPUT_BYTES` plus decoding.
+- The request body is read only after the request has a slot. A request that is queued or refused has not been read by the service, so it holds no decoded image and no full copy of the upload. At most `MAX_CONCURRENCY` bodies are in memory at once, which bounds memory to about `MAX_CONCURRENCY` x `MAX_INPUT_BYTES` plus decoding.
 
 ### Shutdown
 - On SIGTERM or SIGINT the service stops accepting new connections and lets the requests it already received finish, then exits with code 0.
