@@ -53,6 +53,15 @@ async function decodeAndResize(input: Uint8Array, box: { width: number; height: 
 	return { data, width: info.width, height: info.height, channels: info.channels === 4 ? 4 : 3 }
 }
 
+// A decode failure means the caller sent a corrupt or truncated image, so it is a 400, not a 500.
+async function decode(input: Uint8Array, box: { width: number; height: number }): Promise<Pixels> {
+	try {
+		return await decodeAndResize(input, box)
+	} catch {
+		throw new HttpError(400, 'could not read image')
+	}
+}
+
 // Metadata is dropped because the output is a fresh WebP.
 async function encode(pixels: Pixels, quality: number): Promise<OptimizeResult> {
 	const { data, info } = await sharp(pixels.data, {
@@ -81,7 +90,7 @@ export async function optimizeImage(input: Uint8Array, s: OptimizeSettings): Pro
 		throw new HttpError(413, `image exceeds ${s.maxInputPixels} pixels`)
 	}
 
-	const full = await decodeAndResize(input, { width: s.maxWidth, height: s.maxHeight })
+	const full = await decode(input, { width: s.maxWidth, height: s.maxHeight })
 
 	// 1. Full size: the highest quality that meets the target.
 	let floor: OptimizeResult | undefined
@@ -94,15 +103,15 @@ export async function optimizeImage(input: Uint8Array, s: OptimizeSettings): Pro
 	// 2. Above the target, but still under the hard cap: accept the floor result.
 	if (floor && floor.bytes.byteLength <= s.maxOutputBytes) return floor
 
-	// 3. Still too large: shrink the box and encode at the floor quality until it fits.
+	// 3. Still too large: shrink the real output size by 10% per step and encode at the floor quality until it fits.
 	let scale = 1
 	for (;;) {
 		scale *= SHRINK_FACTOR
-		const box = { width: Math.floor(s.maxWidth * scale), height: Math.floor(s.maxHeight * scale) }
+		const box = { width: Math.floor(full.width * scale), height: Math.floor(full.height * scale) }
 		if (box.width < MIN_WIDTH) {
 			throw new HttpError(422, `image cannot be reduced under ${s.maxOutputBytes} bytes`)
 		}
-		const result = await encode(await decodeAndResize(input, box), FLOOR_QUALITY)
+		const result = await encode(await decode(input, box), FLOOR_QUALITY)
 		if (result.bytes.byteLength <= s.maxOutputBytes) return result
 	}
 }

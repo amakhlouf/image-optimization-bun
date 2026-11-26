@@ -18,7 +18,7 @@ The output is a single variant, sized for fast loading on phones and slow networ
 ### POST /optimize
 Request body: the raw image bytes. `Content-Type` is ignored; the type is detected from the bytes.
 
-Accepted input: JPEG, PNG, WebP.
+Accepted input: JPEG, PNG, WebP, in RGB, grayscale (with or without alpha) or CMYK. All are converted to sRGB for the output.
 
 Success (200):
 - Body: WebP image bytes.
@@ -31,7 +31,7 @@ Errors (JSON body `{ "error": "<message>" }`):
 
 | Status | When |
 |---|---|
-| 400 | Body is empty, or not a JPEG, PNG or WebP image |
+| 400 | Body is empty, not a JPEG, PNG or WebP image, or an image that cannot be decoded (corrupt or truncated) |
 | 401 | `API_TOKEN` is set and the `Authorization: Bearer` header is missing or wrong |
 | 413 | Body is larger than `MAX_INPUT_BYTES`, or the image has more than `MAX_INPUT_PIXELS` pixels |
 | 422 | The image cannot be made to fit within `MAX_OUTPUT_BYTES`, even after shrinking |
@@ -52,7 +52,7 @@ Returns `200 {"status":"ok"}`. Never requires auth.
 1. Encode WebP at quality 80. If the result is at most `TARGET_BYTES`, return it.
 2. Otherwise try 75, 70, 65, 60, returning the first result that is at most `TARGET_BYTES`.
 3. If none is at most `TARGET_BYTES`, return the quality-60 result when it is at most `MAX_OUTPUT_BYTES`.
-4. If it is still too large, shrink the dimensions by 10% and encode at quality 60 again, until the result fits or the width falls below 320 px. In the latter case, respond 422.
+4. If it is still too large, scale the full-size output dimensions down by 10% per step (90%, 81%, 72.9%, ...) and encode at quality 60 again, until the result fits or the scaled width falls below 320 px. In the latter case, respond 422. The scale applies to the actual output size, not to the `MAX_WIDTH` x `MAX_HEIGHT` box, so every step produces a smaller image.
 
 Transparency (PNG alpha) is kept in the output.
 
@@ -90,6 +90,9 @@ Invalid values (non-numeric, zero or negative where positive is required, `MAX_O
 - AC-9: With `MAX_CONCURRENCY=1` and `QUEUE_LIMIT=0`, a second simultaneous request returns 503 with `Retry-After`.
 - AC-10: `GET /health` returns 200 `{"status":"ok"}`.
 - AC-11: Invalid configuration makes the process exit with a message naming the bad variable.
+- AC-12: A grayscale PNG, a grayscale PNG with alpha, and a CMYK JPEG each return 200 with an sRGB WebP. The grayscale-with-alpha output keeps its alpha channel, and the CMYK output keeps the input's colors.
+- AC-13: A JPEG or PNG with a valid header but a truncated body returns 400.
+- AC-14: A small image that is still over `MAX_OUTPUT_BYTES` at quality 60 is shrunk from its own size in 10% steps, not from the `MAX_WIDTH` box.
 
 ## Open items
 - Target sizes (`TARGET_BYTES`, quality floor 60) are starting values to tune against real images.

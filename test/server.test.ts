@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { createApp } from '../src/app'
 import { loadConfig, type Config } from '../src/config'
-import { gifBytes, noisyJpeg, rotatedPortraitJpeg } from './fixtures'
+import { gifBytes, noisyJpeg, rotatedPortraitJpeg, truncated } from './fixtures'
 
 // Starts the real routes on a random port for each configuration.
 const servers: Array<{ stop: (force?: boolean) => void }> = []
@@ -58,6 +58,11 @@ describe('server', () => {
 	test('unknown route returns 404 JSON', async () => {
 		const res = await fetch(`${url}/nope`)
 		expect(res.status).toBe(404)
+	})
+
+	test('a truncated image returns 400', async () => {
+		const res = await fetch(`${url}/optimize`, { method: 'POST', body: truncated(await noisyJpeg(1200, 900)) })
+		expect(res.status).toBe(400)
 	})
 })
 
