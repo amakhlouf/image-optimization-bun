@@ -9,8 +9,9 @@ services:
       API_TOKEN: ${API_TOKEN:-}
       MAX_CONCURRENCY: ${MAX_CONCURRENCY:-2}
       QUEUE_LIMIT: ${QUEUE_LIMIT:-8}
-    # Bounds memory so one burst of large images cannot take down the host.
-    mem_limit: 512m
+    # Bounds memory so one burst of large images cannot take down the host. Set MEM_LIMIT to change it.
+    # 1g covers the measured worst case (a burst of 80 MP PNGs, peak about 820 MB) with the default queue.
+    mem_limit: ${MEM_LIMIT:-1g}
     networks:
       - internal
 

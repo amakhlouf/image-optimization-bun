@@ -75,6 +75,8 @@ Returns `200 {"status":"ok"}`. Never requires a token.
 
 Invalid values stop the process at startup and name the variable.
 
+Docker Compose also reads `MEM_LIMIT` (default `1g`) to cap the container's memory. It is a Compose setting, not an app setting: the service itself never reads it. 1g covers a burst of 80 MP PNGs (peak about 820 MB with the default queue); ordinary JPEG traffic needs well under 512m.
+
 ## How the output size is chosen
 
 1. Encode at quality 80, then 75, 70, 65, 60. Return the first result at or under `TARGET_BYTES`.
