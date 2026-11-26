@@ -61,6 +61,7 @@ Transparency (PNG alpha) is kept in the output.
 - At most `MAX_CONCURRENCY` images are encoded at once (default 2).
 - Up to `QUEUE_LIMIT` further requests wait in a queue (default 8). Beyond that, respond 503.
 - A queued request waits at most 10 seconds, then gets 503.
+- The request body is read only after the request has a slot. A request that is queued or refused has not been read, so it holds no image memory. At most `MAX_CONCURRENCY` bodies are in memory at once, which bounds memory to about `MAX_CONCURRENCY` x `MAX_INPUT_BYTES` plus decoding.
 
 ### Shutdown
 - On SIGTERM or SIGINT the service stops accepting new connections and lets the requests it already received finish, then exits with code 0.
@@ -102,6 +103,7 @@ Invalid values (non-numeric, zero or negative where positive is required, `MAX_O
 - AC-16: `--port=N` and `--port N` set the listening port and win over `PORT`. An invalid value (non-numeric, negative) stops the service at startup and names `PORT`.
 - AC-17: SIGTERM while a request is being processed: the request still gets its full response, and the process then exits with code 0.
 - AC-18: SIGTERM on an idle service exits with code 0 right away.
+- AC-19: A request refused with 503 because the queue is full has not had its body read.
 
 ## Open items
 - Target sizes (`TARGET_BYTES`, quality floor 60) are starting values to tune against real images.

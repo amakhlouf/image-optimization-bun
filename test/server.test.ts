@@ -130,6 +130,36 @@ describe('server limits', () => {
 	}, 60_000)
 })
 
+describe('request body is read after a slot is granted', () => {
+	test('a request refused with 503 never has its body read', async () => {
+		const app = createApp(loadConfig({ MAX_CONCURRENCY: '1', QUEUE_LIMIT: '0' }))
+		const post = app.routes['/optimize'].POST
+		const url = 'http://localhost/optimize'
+
+		// The first request takes the only slot.
+		const first = post(new Request(url, { method: 'POST', body: await noisyJpeg(3000, 2000) }))
+
+		let pulled = false
+		// highWaterMark 0: the stream is pulled only when something reads it, never to pre-fill a buffer.
+		const body = new ReadableStream<Uint8Array>(
+			{
+				pull(controller) {
+					pulled = true
+					controller.enqueue(new Uint8Array([1, 2, 3]))
+					controller.close()
+				},
+			},
+			{ highWaterMark: 0 },
+		)
+		const second = await post(new Request(url, { method: 'POST', body, duplex: 'half' } as RequestInit))
+
+		expect(second.status).toBe(503)
+		expect(second.headers.get('retry-after')).toBe('1')
+		expect(pulled).toBe(false)
+		expect((await first).status).toBe(200)
+	}, 60_000)
+})
+
 describe('configuration', () => {
 	test('invalid number names the variable', () => {
 		expect(() => loadConfig({ PORT: 'abc' })).toThrow('PORT')

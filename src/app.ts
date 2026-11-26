@@ -68,24 +68,27 @@ export function createApp(config: Config) {
 			throw new HttpError(413, `body exceeds ${config.maxInputBytes} bytes`)
 		}
 
-		const input = new Uint8Array(await req.arrayBuffer())
-		if (input.byteLength === 0) {
-			throw new HttpError(400, 'empty body')
-		}
-		if (input.byteLength > config.maxInputBytes) {
-			throw new HttpError(413, `body exceeds ${config.maxInputBytes} bytes`)
-		}
+		// The body is read only once the request has a slot, so queued or refused requests hold no image memory.
+		return limiter.run(async () => {
+			const input = new Uint8Array(await req.arrayBuffer())
+			if (input.byteLength === 0) {
+				throw new HttpError(400, 'empty body')
+			}
+			if (input.byteLength > config.maxInputBytes) {
+				throw new HttpError(413, `body exceeds ${config.maxInputBytes} bytes`)
+			}
 
-		const result = await limiter.run(() => optimizeImage(input, settings))
+			const result = await optimizeImage(input, settings)
 
-		return new Response(result.bytes, {
-			headers: {
-				'Content-Type': 'image/webp',
-				'X-Width': String(result.width),
-				'X-Height': String(result.height),
-				'X-Quality': String(result.quality),
-				'X-Original-Bytes': String(input.byteLength),
-			},
+			return new Response(result.bytes, {
+				headers: {
+					'Content-Type': 'image/webp',
+					'X-Width': String(result.width),
+					'X-Height': String(result.height),
+					'X-Quality': String(result.quality),
+					'X-Original-Bytes': String(input.byteLength),
+				},
+			})
 		})
 	}
 
