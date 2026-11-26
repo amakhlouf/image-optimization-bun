@@ -160,6 +160,45 @@ describe('request body is read after a slot is granted', () => {
 	}, 60_000)
 })
 
+describe('request body size without Content-Length', () => {
+	const url = 'http://localhost/optimize'
+
+	// A stream body has no Content-Length. highWaterMark 0 makes it hand out chunks only when they are read.
+	function chunkedBody(chunks: Uint8Array[]) {
+		let pulled = 0
+		const body = new ReadableStream<Uint8Array>(
+			{
+				pull(controller) {
+					const chunk = chunks[pulled++]
+					if (chunk) controller.enqueue(chunk)
+					else controller.close()
+				},
+			},
+			{ highWaterMark: 0 },
+		)
+		return { body, pulled: () => pulled }
+	}
+
+	test('a chunked body over MAX_INPUT_BYTES returns 413 and stops being read at the limit', async () => {
+		const app = createApp(loadConfig({ MAX_INPUT_BYTES: '5000' }))
+		const { body, pulled } = chunkedBody(Array.from({ length: 100 }, () => new Uint8Array(1000)))
+		const res = await app.routes['/optimize'].POST(new Request(url, { method: 'POST', body, duplex: 'half' } as RequestInit))
+		expect(res.status).toBe(413)
+		expect(pulled()).toBeLessThanOrEqual(7)
+	})
+
+	test('a chunked body within the limit is processed', async () => {
+		const app = createApp(loadConfig({}))
+		const image = new Uint8Array(await rotatedPortraitJpeg())
+		const chunks: Uint8Array[] = []
+		for (let i = 0; i < image.length; i += 4096) chunks.push(image.subarray(i, i + 4096))
+		const { body } = chunkedBody(chunks)
+		const res = await app.routes['/optimize'].POST(new Request(url, { method: 'POST', body, duplex: 'half' } as RequestInit))
+		expect(res.status).toBe(200)
+		expect(res.headers.get('x-original-bytes')).toBe(String(image.length))
+	})
+})
+
 describe('configuration', () => {
 	test('invalid number names the variable', () => {
 		expect(() => loadConfig({ PORT: 'abc' })).toThrow('PORT')

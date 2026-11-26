@@ -40,6 +40,37 @@ function sameText(a: string, b: string): boolean {
 	return left.byteLength === right.byteLength && timingSafeEqual(left, right)
 }
 
+// Reads the body in chunks and stops as soon as it goes over `max`, so the limit holds without a Content-Length
+// and does not depend on the HTTP server's own limit. The buffer is sized from Content-Length when it is
+// plausible, so a normal upload is copied once.
+async function readBody(req: Request, max: number): Promise<Uint8Array> {
+	const reader = req.body?.getReader()
+	if (!reader) return new Uint8Array(0)
+	const declared = Number(req.headers.get('content-length'))
+	let buffer = new Uint8Array(Number.isSafeInteger(declared) && declared > 0 ? Math.min(declared, max) : 64 * 1024)
+	let length = 0
+	try {
+		for (;;) {
+			const { done, value } = await reader.read()
+			if (done) break
+			if (length + value.byteLength > max) {
+				throw new HttpError(413, `body exceeds ${max} bytes`)
+			}
+			if (length + value.byteLength > buffer.byteLength) {
+				const grown = new Uint8Array(Math.min(Math.max(buffer.byteLength * 2, length + value.byteLength), max))
+				grown.set(buffer.subarray(0, length))
+				buffer = grown
+			}
+			buffer.set(value, length)
+			length += value.byteLength
+		}
+	} catch (error) {
+		await reader.cancel().catch(() => {})
+		throw error
+	}
+	return buffer.subarray(0, length)
+}
+
 export function createApp(config: Config) {
 	const settings: OptimizeSettings = {
 		maxWidth: config.maxWidth,
@@ -62,7 +93,7 @@ export function createApp(config: Config) {
 	async function optimize(req: Request): Promise<Response> {
 		checkAuth(req)
 
-		// Reject early when the caller declares a body that is too large. The check below covers the rest.
+		// Reject early when the caller declares a body that is too large. readBody covers the rest.
 		const declared = Number(req.headers.get('content-length') ?? 0)
 		if (declared > config.maxInputBytes) {
 			throw new HttpError(413, `body exceeds ${config.maxInputBytes} bytes`)
@@ -70,12 +101,9 @@ export function createApp(config: Config) {
 
 		// The body is read only once the request has a slot, so queued or refused requests hold no image memory.
 		return limiter.run(async () => {
-			const input = new Uint8Array(await req.arrayBuffer())
+			const input = await readBody(req, config.maxInputBytes)
 			if (input.byteLength === 0) {
 				throw new HttpError(400, 'empty body')
-			}
-			if (input.byteLength > config.maxInputBytes) {
-				throw new HttpError(413, `body exceeds ${config.maxInputBytes} bytes`)
 			}
 
 			const result = await optimizeImage(input, settings)

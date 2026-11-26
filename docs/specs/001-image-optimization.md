@@ -57,6 +57,10 @@ Returns `200 {"status":"ok"}`. Never requires auth.
 
 Transparency (PNG alpha) is kept in the output.
 
+### Request body
+- A declared `Content-Length` over `MAX_INPUT_BYTES` is rejected with 413 before the body is read.
+- The body is read in chunks, and reading stops as soon as it goes over `MAX_INPUT_BYTES` (413). This holds when there is no `Content-Length` (chunked uploads) and does not depend on the HTTP server's own limit.
+
 ### Concurrency
 - At most `MAX_CONCURRENCY` images are encoded at once (default 2).
 - Up to `QUEUE_LIMIT` further requests wait in a queue (default 8). Beyond that, respond 503.
@@ -91,7 +95,7 @@ An empty value counts as unset, so the default applies. Invalid values (non-nume
 - AC-4: A PNG with transparency returns WebP that still has an alpha channel.
 - AC-5: A photo that would exceed `TARGET_BYTES` at quality 80 is encoded at a lower quality, and its output is at most `MAX_OUTPUT_BYTES`.
 - AC-6: An input that is a GIF, or plain text, returns 400.
-- AC-7: A body over `MAX_INPUT_BYTES` returns 413 without being decoded.
+- AC-7: A body over `MAX_INPUT_BYTES` returns 413 without being decoded, whether or not it declares a `Content-Length`.
 - AC-8: With `API_TOKEN` set, a request without the right token returns 401 with `WWW-Authenticate: Bearer` and is not decoded. `/health` still returns 200.
 - AC-9: With `MAX_CONCURRENCY=1` and `QUEUE_LIMIT=0`, a second simultaneous request returns 503 with `Retry-After`.
 - AC-10: `GET /health` returns 200 `{"status":"ok"}`.
@@ -104,6 +108,7 @@ An empty value counts as unset, so the default applies. Invalid values (non-nume
 - AC-17: SIGTERM while a request is being processed: the request still gets its full response, and the process then exits with code 0.
 - AC-18: SIGTERM on an idle service exits with code 0 right away.
 - AC-19: A request refused with 503 because the queue is full has not had its body read.
+- AC-20: A chunked body (no `Content-Length`) over `MAX_INPUT_BYTES` returns 413 and the service stops reading it at the limit. A chunked body within the limit is processed normally.
 
 ## Open items
 - Target sizes (`TARGET_BYTES`, quality floor 60) are starting values to tune against real images.
