@@ -32,7 +32,8 @@ Errors (JSON body `{ "error": "<message>" }`):
 | Status | When |
 |---|---|
 | 400 | Body is empty, not a JPEG, PNG or WebP image, or an image that cannot be decoded (corrupt or truncated) |
-| 401 | `API_TOKEN` is set and the `Authorization: Bearer` header is missing or wrong |
+| 401 | `API_TOKEN` is set and the `Authorization: Bearer` header is missing or wrong; includes `WWW-Authenticate: Bearer` |
+| 405 | Wrong method on a known route (not `POST` for `/optimize`, not `GET` for `/health`); includes `Allow` with the accepted method |
 | 413 | Body is larger than `MAX_INPUT_BYTES`, or the image has more than `MAX_INPUT_PIXELS` pixels |
 | 422 | The image cannot be made to fit within `MAX_OUTPUT_BYTES`, even after shrinking |
 | 503 | The service is busy (queue full), or the request waited too long; includes `Retry-After: 1` |
@@ -86,13 +87,14 @@ Invalid values (non-numeric, zero or negative where positive is required, `MAX_O
 - AC-5: A photo that would exceed `TARGET_BYTES` at quality 80 is encoded at a lower quality, and its output is at most `MAX_OUTPUT_BYTES`.
 - AC-6: An input that is a GIF, or plain text, returns 400.
 - AC-7: A body over `MAX_INPUT_BYTES` returns 413 without being decoded.
-- AC-8: With `API_TOKEN` set, a request without the right token returns 401 and is not decoded. `/health` still returns 200.
+- AC-8: With `API_TOKEN` set, a request without the right token returns 401 with `WWW-Authenticate: Bearer` and is not decoded. `/health` still returns 200.
 - AC-9: With `MAX_CONCURRENCY=1` and `QUEUE_LIMIT=0`, a second simultaneous request returns 503 with `Retry-After`.
 - AC-10: `GET /health` returns 200 `{"status":"ok"}`.
 - AC-11: Invalid configuration makes the process exit with a message naming the bad variable.
 - AC-12: A grayscale PNG, a grayscale PNG with alpha, and a CMYK JPEG each return 200 with an sRGB WebP. The grayscale-with-alpha output keeps its alpha channel, and the CMYK output keeps the input's colors.
 - AC-13: A JPEG or PNG with a valid header but a truncated body returns 400.
 - AC-14: A small image that is still over `MAX_OUTPUT_BYTES` at quality 60 is shrunk from its own size in 10% steps, not from the `MAX_WIDTH` box.
+- AC-15: `GET /optimize` and `POST /health` return 405 with `Allow: POST` and `Allow: GET`. An unknown path still returns 404.
 
 ## Open items
 - Target sizes (`TARGET_BYTES`, quality floor 60) are starting values to tune against real images.

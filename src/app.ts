@@ -11,6 +11,12 @@ const QUEUE_WAIT_MS = 10_000
 
 type Handler = (req: Request) => Response | Promise<Response>
 
+// The one method each route accepts. Any other method on these paths gets a 405.
+const ALLOWED_METHOD = new Map([
+	['/health', 'GET'],
+	['/optimize', 'POST'],
+])
+
 // Logs one line per request: method, path, status, time. The query string and headers are left out,
 // so the token never reaches the log. Errors are turned into responses here, so their status can be logged.
 function logged(handler: Handler): Handler {
@@ -49,7 +55,7 @@ export function createApp(config: Config) {
 		if (!config.apiToken) return
 		const expected = `Bearer ${config.apiToken}`
 		if (!sameText(req.headers.get('authorization') ?? '', expected)) {
-			throw new HttpError(401, 'unauthorized')
+			throw new HttpError(401, 'unauthorized', { 'WWW-Authenticate': 'Bearer' })
 		}
 	}
 
@@ -88,7 +94,11 @@ export function createApp(config: Config) {
 			'/health': { GET: logged(health) },
 			'/optimize': { POST: logged(optimize) },
 		},
-		fetch: logged(() => Response.json({ error: 'not found' }, { status: 404 })),
+		fetch: logged((req) => {
+			const allow = ALLOWED_METHOD.get(new URL(req.url).pathname)
+			if (allow) throw new HttpError(405, 'method not allowed', { Allow: allow })
+			throw new HttpError(404, 'not found')
+		}),
 		error: errorToResponse,
 	}
 }

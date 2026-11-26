@@ -60,6 +60,18 @@ describe('server', () => {
 		expect(res.status).toBe(404)
 	})
 
+	test('wrong method on /optimize returns 405 with Allow: POST', async () => {
+		const res = await fetch(`${url}/optimize`)
+		expect(res.status).toBe(405)
+		expect(res.headers.get('allow')).toBe('POST')
+	})
+
+	test('wrong method on /health returns 405 with Allow: GET', async () => {
+		const res = await fetch(`${url}/health`, { method: 'POST' })
+		expect(res.status).toBe(405)
+		expect(res.headers.get('allow')).toBe('GET')
+	})
+
 	test('a truncated image returns 400', async () => {
 		const res = await fetch(`${url}/optimize`, { method: 'POST', body: truncated(await noisyJpeg(1200, 900)) })
 		expect(res.status).toBe(400)
@@ -72,6 +84,7 @@ describe('server with API_TOKEN', () => {
 	test('optimize without the token returns 401 and is not decoded', async () => {
 		const res = await fetch(`${url}/optimize`, { method: 'POST', body: new Uint8Array([1, 2, 3]) })
 		expect(res.status).toBe(401)
+		expect(res.headers.get('www-authenticate')).toBe('Bearer')
 	})
 
 	test('optimize with a wrong token returns 401', async () => {
