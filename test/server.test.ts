@@ -139,6 +139,17 @@ describe('configuration', () => {
 		expect(() => loadConfig({ TARGET_BYTES: '500000', MAX_OUTPUT_BYTES: '400000' })).toThrow('MAX_OUTPUT_BYTES')
 	})
 
+	test('--port wins over PORT, in both forms', () => {
+		expect(loadConfig({ PORT: '5000' }, ['--port=3000']).port).toBe(3000)
+		expect(loadConfig({ PORT: '5000' }, ['--port', '3000']).port).toBe(3000)
+		expect(loadConfig({ PORT: '5000' }, []).port).toBe(5000)
+	})
+
+	test('an invalid --port names PORT', () => {
+		expect(() => loadConfig({}, ['--port=-1'])).toThrow('PORT')
+		expect(() => loadConfig({}, ['--port=abc'])).toThrow('PORT')
+	})
+
 	test('defaults match the spec', () => {
 		const c = loadConfig({})
 		expect(c.maxWidth).toBe(1920)

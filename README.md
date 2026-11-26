@@ -12,7 +12,7 @@ Full behavior and acceptance criteria: [docs/specs/001-image-optimization.md](do
 
 ```sh
 bun install
-bun src/index.ts          # listens on PORT (default 3000)
+bun src/index.ts          # listens on PORT (default 3000); --port=N wins over PORT
 bun test                  # tests generate their images with sharp
 bun check                 # type check
 ```
@@ -62,7 +62,7 @@ Returns `200 {"status":"ok"}`. Never requires a token.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PORT` | `3000` | Listening port |
+| `PORT` | `3000` | Listening port. A `--port=N` flag wins over it. In Docker the image passes `--port=3000`, so `PORT` has no effect there. |
 | `API_TOKEN` | unset | Require `Authorization: Bearer <token>` on `/optimize` |
 | `MAX_CONCURRENCY` | `2` | Images encoded at once |
 | `QUEUE_LIMIT` | `8` | Requests allowed to wait for a slot |

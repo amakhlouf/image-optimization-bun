@@ -66,7 +66,7 @@ Transparency (PNG alpha) is kept in the output.
 
 | Name | Default | Meaning |
 |---|---|---|
-| PORT | 3000 | Listening port |
+| PORT | 3000 | Listening port. A `--port=N` (or `--port N`) command-line flag wins over it. The Docker image starts the server with `--port=3000`, so the container always listens on 3000 |
 | API_TOKEN | unset | If set, `/optimize` requires `Authorization: Bearer <token>` |
 | MAX_CONCURRENCY | 2 | Images encoded at once |
 | QUEUE_LIMIT | 8 | Requests allowed to wait |
@@ -95,6 +95,7 @@ Invalid values (non-numeric, zero or negative where positive is required, `MAX_O
 - AC-13: A JPEG or PNG with a valid header but a truncated body returns 400.
 - AC-14: A small image that is still over `MAX_OUTPUT_BYTES` at quality 60 is shrunk from its own size in 10% steps, not from the `MAX_WIDTH` box.
 - AC-15: `GET /optimize` and `POST /health` return 405 with `Allow: POST` and `Allow: GET`. An unknown path still returns 404.
+- AC-16: `--port=N` and `--port N` set the listening port and win over `PORT`. An invalid value (non-numeric, negative) stops the service at startup and names `PORT`.
 
 ## Open items
 - Target sizes (`TARGET_BYTES`, quality floor 60) are starting values to tune against real images.

@@ -24,9 +24,18 @@ function integer(env: Record<string, string | undefined>, name: string, fallback
 	return value
 }
 
-export function loadConfig(env: Record<string, string | undefined> = Bun.env): Config {
+// Reads --port=3000 or --port 3000 from the command line. The Dockerfile starts the server with it, so the
+// container always listens on 3000 whatever PORT says.
+function portFromArgs(argv: string[]): string | undefined {
+	const i = argv.findIndex((arg) => arg === '--port' || arg.startsWith('--port='))
+	if (i === -1) return undefined
+	return argv[i]!.startsWith('--port=') ? argv[i]!.slice('--port='.length) : argv[i + 1]
+}
+
+export function loadConfig(env: Record<string, string | undefined> = Bun.env, argv: string[] = Bun.argv.slice(2)): Config {
 	const config: Config = {
-		port: integer(env, 'PORT', 3000, 0),
+		// The flag wins over PORT, and PORT wins over the default.
+		port: integer({ PORT: portFromArgs(argv) ?? env.PORT }, 'PORT', 3000, 0),
 		apiToken: env.API_TOKEN || undefined,
 		maxConcurrency: integer(env, 'MAX_CONCURRENCY', 2, 1),
 		queueLimit: integer(env, 'QUEUE_LIMIT', 8, 0),
