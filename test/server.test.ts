@@ -169,6 +169,13 @@ describe('configuration', () => {
 		expect(() => loadConfig({ TARGET_BYTES: '500000', MAX_OUTPUT_BYTES: '400000' })).toThrow('MAX_OUTPUT_BYTES')
 	})
 
+	test('an empty value counts as unset', () => {
+		const c = loadConfig({ MAX_WIDTH: '', MAX_INPUT_BYTES: '', API_TOKEN: '' })
+		expect(c.maxWidth).toBe(1920)
+		expect(c.maxInputBytes).toBe(104_857_600)
+		expect(c.apiToken).toBeUndefined()
+	})
+
 	test('--port wins over PORT, in both forms', () => {
 		expect(loadConfig({ PORT: '5000' }, ['--port=3000']).port).toBe(3000)
 		expect(loadConfig({ PORT: '5000' }, ['--port', '3000']).port).toBe(3000)

@@ -1,5 +1,6 @@
-# Runs the optimizer on a private network. No ports are published to the host,
-# so only containers attached to the "internal" network can reach it.
+# Runs the optimizer. No ports are published to the host, so it is only reachable from containers on the same
+# Docker network. Put its clients on that network (the default project network, a shared network you attach
+# in Dokploy, or an external one). To reach it from the host, add a ports: line such as "8080:3000".
 services:
   optimizer:
     build: .
@@ -9,13 +10,13 @@ services:
       API_TOKEN: ${API_TOKEN:-}
       MAX_CONCURRENCY: ${MAX_CONCURRENCY:-2}
       QUEUE_LIMIT: ${QUEUE_LIMIT:-8}
+      # Optional. Empty means the app's default (see the README).
+      MAX_INPUT_BYTES: ${MAX_INPUT_BYTES:-}
+      MAX_INPUT_PIXELS: ${MAX_INPUT_PIXELS:-}
+      TARGET_BYTES: ${TARGET_BYTES:-}
+      MAX_OUTPUT_BYTES: ${MAX_OUTPUT_BYTES:-}
+      MAX_WIDTH: ${MAX_WIDTH:-}
+      MAX_HEIGHT: ${MAX_HEIGHT:-}
     # Bounds memory so one burst of large images cannot take down the host. Set MEM_LIMIT to change it.
-    # 1g covers the measured worst case (a burst of 80 MP PNGs, peak about 820 MB) with the default queue.
+    # 1g covers the measured worst case (a burst of 80 MP PNGs, peak about 560 MB) with the default queue.
     mem_limit: ${MEM_LIMIT:-1g}
-    networks:
-      - internal
-
-networks:
-  internal:
-    # internal: true blocks traffic to the outside internet from this network.
-    internal: true

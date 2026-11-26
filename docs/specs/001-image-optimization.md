@@ -82,7 +82,7 @@ Transparency (PNG alpha) is kept in the output.
 | MAX_WIDTH | 1920 | Output bounding box width |
 | MAX_HEIGHT | 1080 | Output bounding box height |
 
-Invalid values (non-numeric, zero or negative where positive is required, `MAX_OUTPUT_BYTES` below `TARGET_BYTES`) stop the service at startup with a clear message.
+An empty value counts as unset, so the default applies. Invalid values (non-numeric, zero or negative where positive is required, `MAX_OUTPUT_BYTES` below `TARGET_BYTES`) stop the service at startup with a clear message.
 
 ## Acceptance criteria
 - AC-1: A JPEG within the box returns 200 with `image/webp`, the same width and height as the input (scaled to fit), and an `X-Quality` header.
