@@ -62,6 +62,10 @@ Transparency (PNG alpha) is kept in the output.
 - Up to `QUEUE_LIMIT` further requests wait in a queue (default 8). Beyond that, respond 503.
 - A queued request waits at most 10 seconds, then gets 503.
 
+### Shutdown
+- On SIGTERM or SIGINT the service stops accepting new connections and lets the requests it already received finish, then exits with code 0.
+- If they have not finished after 8 seconds, it exits with code 1. This is below Docker's default 10 second stop timeout, so the container exits by itself instead of being killed.
+
 ## Configuration (environment variables)
 
 | Name | Default | Meaning |
@@ -96,6 +100,8 @@ Invalid values (non-numeric, zero or negative where positive is required, `MAX_O
 - AC-14: A small image that is still over `MAX_OUTPUT_BYTES` at quality 60 is shrunk from its own size in 10% steps, not from the `MAX_WIDTH` box.
 - AC-15: `GET /optimize` and `POST /health` return 405 with `Allow: POST` and `Allow: GET`. An unknown path still returns 404.
 - AC-16: `--port=N` and `--port N` set the listening port and win over `PORT`. An invalid value (non-numeric, negative) stops the service at startup and names `PORT`.
+- AC-17: SIGTERM while a request is being processed: the request still gets its full response, and the process then exits with code 0.
+- AC-18: SIGTERM on an idle service exits with code 0 right away.
 
 ## Open items
 - Target sizes (`TARGET_BYTES`, quality floor 60) are starting values to tune against real images.
